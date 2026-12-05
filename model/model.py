@@ -1,5 +1,6 @@
 import networkx as nx
 from database.dao import DAO
+from collections import deque
 
 
 class Model:
@@ -14,6 +15,14 @@ class Model:
         :param year: anno limite fino al quale selezionare le tratte da includere.
         """
         # TODO
+        self.G.clear()
+
+        stazioni = DAO.get_stazioni_collegate(year)
+        self.G.add_nodes_from(stazioni)
+
+        id_map = {s.id: s for s in stazioni}
+        for id1, id2 in DAO.get_tratte(year):
+            self.G.add_edge(id_map[id1], id_map[id2])
 
     def get_nodes(self):
         """
@@ -22,6 +31,8 @@ class Model:
         """
         # TODO
 
+        return list(self.G.nodes())
+
     def get_num_neighbors(self, node):
         """
         Restituisce il grado (numero di vicini diretti) del nodo stazione.
@@ -29,6 +40,7 @@ class Model:
         :return: numero di vicini diretti del nodo indicato
         """
         # TODO
+        return self.G.degree(node)
 
     def get_num_connected_components(self):
         """
@@ -36,6 +48,7 @@ class Model:
         :return: numero di componenti connesse
         """
         # TODO
+        return nx.number_connected_components(self.G)
 
     def get_reachable(self, start):
         """
@@ -53,5 +66,25 @@ class Model:
 
         return a
         """
-
         # TODO
+
+        # Tecnica 1: metodo NetworkX dfs_tree()
+        a = list(nx.dfs_tree(self.G, start).nodes())
+        a.remove(start)
+
+        # Tecnica 2: algoritmo iterativo con le liste `visitati` e `da_visitare`
+        visitati = [start]
+        da_visitare = deque([start])
+        while da_visitare:
+            nodo = da_visitare.popleft()
+            for vicino in self.G.neighbors(nodo):
+                if vicino not in visitati:
+                    visitati.append(vicino)
+                    da_visitare.append(vicino)
+        b = visitati[1:]
+
+        # Confronto tra le due tecniche: l'ordine può cambiare, l'insieme di stazioni no
+        print(f"dfs_tree: {len(a)} stazioni, iterativo: {len(b)} stazioni, "
+              f"stesse stazioni: {set(a) == set(b)}")
+
+        return a
